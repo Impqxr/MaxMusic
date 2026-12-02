@@ -22,6 +22,15 @@ static BOOL YTMU(NSString *key) {
 @interface YTMWatchViewController : NSObject
 @end
 
+@interface YTIModalClientThrottlingRules : NSObject
+@property (nonatomic, assign, readwrite) BOOL oncePerTimeWindow;
+@end
+
+@interface YTIShowFullscreenInterstitialCommand : NSObject
+@property (nonatomic, assign, readonly) BOOL hasModalClientThrottlingRules;
+@property (nonatomic, strong, readonly) YTIModalClientThrottlingRules *modalClientThrottlingRules;
+@end
+
 %hook MDXFeatureFlags
 - (BOOL)areMementoPromotionsEnabled {
     return YTMU(@"YTMUltimateIsEnabled") ? NO : %orig;
@@ -146,6 +155,12 @@ static BOOL YTMU(NSString *key) {
 - (BOOL)canShowThrottledPromo {
     return YTMU(@"YTMUltimateIsEnabled") ? NO : %orig;
 }
+- (BOOL)canShowThrottledPromoWithFrequencyCap:(id)arg1 {
+    return YTMU(@"YTMUltimateIsEnabled") ? NO : %orig;
+}
+- (BOOL)canShowThrottledPromoWithFrequencyCaps:(id)arg1 {
+    return YTMU(@"YTMUltimateIsEnabled") ? NO : %orig;
+}
 %end
 
 %hook YTHintController
@@ -260,11 +275,16 @@ static BOOL YTMU(NSString *key) {
 %end
 
 %hook YTIShowFullscreenInterstitialCommand
-- (BOOL)shouldThrottleInterstitial{
-    return YTMU(@"YTMUltimateIsEnabled") ? YES : %orig;
-}
-- (void)setShouldThrottleInterstitial:(BOOL)throttle {
-    YTMU(@"YTMUltimateIsEnabled") ? %orig(YES) : %orig;
+- (BOOL)shouldThrottleInterstitial {
+    if (YTMU(@"YTMUltimateIsEnabled") &&
+        [self respondsToSelector:@selector(hasModalClientThrottlingRules)] &&
+        self.hasModalClientThrottlingRules) {
+        YTIModalClientThrottlingRules *rules = self.modalClientThrottlingRules;
+        if ([rules respondsToSelector:@selector(setOncePerTimeWindow:)]) {
+            rules.oncePerTimeWindow = YES;
+        }
+    }
+    return %orig;
 }
 %end
 
